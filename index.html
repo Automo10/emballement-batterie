@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Emballement thermique d'une batterie Tesla : simulateur</title>
+<meta name="description" content="Simulateur d'emballement thermique d'une cellule 2170 de Tesla Model 3/Y : four, court-circuit interne et propagation. Projet Transferts Thermiques GM4, INSA Strasbourg.">
+<style>
+  :root {
+    color-scheme: light;
+    --page: #f6f5f3; --surface: #ffffff; --ink: #191919; --ink2: #5f5f5f; --rule: #e7e7e7; --axis: #c2c2c2;
+    --accent: #257de0; --accent-soft: #e8f1fc; --orange: #f47230; --crit: #dc3c3d; --crit-soft: #fdecec;
+    --good: #0a8a1f; --good-soft: #e8f6ea; --grey: #a3a3a3; --radius: 10px;
+    --feu0: #fff4ec; --feu5: #6e1d0e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --page: #0f0f0f; --surface: #1a1a1a; --ink: #efefef; --ink2: #a0a0a0; --rule: #303030; --axis: #4a4a4a;
+      --accent: #338ced; --accent-soft: #15273d; --orange: #e76624; --crit: #eb6263; --crit-soft: #3a1a1a;
+      --good: #53c556; --good-soft: #15301a; --grey: #6f6f6f;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.5 "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  a { color: var(--accent); }
+  header.tete { background: var(--surface); border-bottom: 1px solid var(--rule); }
+  .tete .in { max-width: 1240px; margin: 0 auto; padding: 18px 20px 0; }
+  .tete .sur { font-size: 12.5px; color: var(--ink2); letter-spacing: .02em; }
+  .tete h1 { font-size: clamp(21px, 3.2vw, 30px); line-height: 1.15; margin: 4px 0 6px; font-weight: 700; }
+  .tete p.chapo { margin: 0 0 14px; color: var(--ink2); max-width: 900px; }
+  nav.onglets { display: flex; gap: 4px; overflow-x: auto; }
+  nav.onglets button { appearance: none; border: 0; background: none; font: inherit; color: var(--ink2); padding: 10px 14px; border-bottom: 3px solid transparent; cursor: pointer; white-space: nowrap; font-weight: 600; }
+  nav.onglets button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+  main { max-width: 1240px; margin: 0 auto; padding: 20px; }
+  section.vue { display: none; }
+  section.vue.active { display: block; }
+  .grille { display: grid; grid-template-columns: 330px 1fr; gap: 20px; align-items: start; }
+  .grille > *, .deux > * { min-width: 0; }
+  @media (max-width: 920px) { .grille { grid-template-columns: 1fr; } }
+  @media (max-width: 600px) { main { padding: 12px; } .carte { padding: 14px; } .tuiles { grid-template-columns: 1fr 1fr; } .tuile .val { font-size: 18px; } }
+  .carte { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius); padding: 16px 18px; }
+  .carte + .carte { margin-top: 16px; }
+  .carte h2 { font-size: 16px; margin: 0 0 4px; }
+  .carte h3 { font-size: 14.5px; margin: 0 0 8px; }
+  .carte .note { font-size: 12.5px; color: var(--ink2); margin: 2px 0 10px; }
+  aside.entrees { position: sticky; top: 12px; }
+  @media (max-width: 920px) { aside.entrees { position: static; } }
+  .champ { margin: 12px 0 4px; }
+  .champ label { display: flex; justify-content: space-between; gap: 8px; font-size: 13.5px; font-weight: 600; }
+  .champ label span.u { font-weight: 400; color: var(--ink2); }
+  .champ .ligne { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
+  .champ input[type=range] { flex: 1; accent-color: var(--accent); min-width: 0; }
+  .champ input[type=number], .champ select { width: 92px; font: inherit; font-size: 14px; padding: 4px 6px; border: 1px solid var(--axis); border-radius: 6px; background: var(--surface); color: var(--ink); }
+  .champ select { width: 100%; }
+  details.avance { margin-top: 14px; border-top: 1px solid var(--rule); padding-top: 10px; }
+  details.avance summary { cursor: pointer; font-weight: 600; font-size: 13.5px; color: var(--ink2); }
+  .petits { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; margin-top: 8px; }
+  .petits label { font-size: 12px; color: var(--ink2); display: block; }
+  .petits input { width: 100%; font: inherit; font-size: 13px; padding: 3px 5px; border: 1px solid var(--axis); border-radius: 6px; background: var(--surface); color: var(--ink); }
+  .boutons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  button.b { font: inherit; font-size: 13.5px; font-weight: 600; border-radius: 8px; padding: 7px 12px; cursor: pointer; border: 1px solid var(--axis); background: var(--surface); color: var(--ink); }
+  button.b.prim { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.b:disabled { opacity: .55; cursor: wait; }
+  .verdict { border-radius: var(--radius); padding: 14px 16px; font-size: 16px; font-weight: 600; border: 1px solid; display: flex; gap: 12px; align-items: flex-start; }
+  .verdict.emb { background: var(--crit-soft); border-color: var(--crit); }
+  .verdict.ok { background: var(--good-soft); border-color: var(--good); }
+  .verdict .ic { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-size: 15px; font-weight: 700; }
+  .verdict.emb .ic { background: var(--crit); }
+  .verdict.ok .ic { background: var(--good); }
+  .verdict small { display: block; font-weight: 400; font-size: 13.5px; color: var(--ink2); margin-top: 2px; }
+  .tuiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 16px; }
+  .tuile { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius); padding: 10px 12px; }
+  .tuile .lab { font-size: 12px; color: var(--ink2); line-height: 1.3; }
+  .tuile .val { font-size: 20px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .tuile .val span { font-size: 13px; font-weight: 500; color: var(--ink2); }
+  .graph { position: relative; height: 300px; }
+  .graph.bas { height: 240px; }
+  @media (max-width: 600px) { .graph { height: 250px; } }
+  .deux { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }
+  @media (max-width: 1100px) { .deux { grid-template-columns: 1fr; } }
+  .deux .carte + .carte { margin-top: 0; }
+  table.t { border-collapse: collapse; width: 100%; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+  table.t th, table.t td { text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--rule); }
+  table.t td.n, table.t th.n { text-align: right; white-space: nowrap; }
+  .rangee { width: 100%; overflow-x: auto; }
+  .rangee svg { display: block; width: 100%; height: auto; }
+  .lecture { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+  .lecture input[type=range] { flex: 1; accent-color: var(--accent); }
+  .lecture .temps { font-variant-numeric: tabular-nums; min-width: 92px; text-align: right; font-size: 13.5px; }
+  .legende-feu { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 12px; color: var(--ink2); margin-top: 6px; }
+  .legende-feu span { white-space: nowrap; }
+  .legende-feu .barre { flex: 0 0 160px; height: 10px; border-radius: 3px; background: linear-gradient(90deg, #fff4ec, #fbc9a8, #f4935c, #e0592a, #b3361b, #6e1d0e); border: 1px solid var(--rule); }
+  .prose { max-width: 860px; }
+  .prose h2 { font-size: 19px; margin: 26px 0 8px; }
+  .prose h2:first-child { margin-top: 0; }
+  .eq { font-family: "Cambria Math", "STIX Two Math", "Latin Modern Math", Georgia, serif; font-size: 17px; background: var(--page); border: 1px solid var(--rule); border-radius: 8px; padding: 10px 14px; margin: 10px 0; overflow-x: auto; white-space: nowrap; }
+  .eq sub, .eq sup { font-size: 70%; }
+  .chargement { color: var(--ink2); font-size: 13px; }
+  footer { max-width: 1240px; margin: 10px auto 40px; padding: 0 20px; color: var(--ink2); font-size: 12.5px; }
+  .sr { position: absolute; left: -9999px; }
+</style>
+</head>
+<body>
+<header class="tete">
+  <div class="in">
+    <div class="sur">INSA Strasbourg · GM4 · Projet Transferts Thermiques 2026-2027</div>
+    <h1>Emballement thermique d'une batterie Tesla</h1>
+    <p class="chapo">Simulateur d'une cellule 2170 de Tesla Model 3/Y : jusqu'où peut-on la chauffer, quel court-circuit la fait s'emballer, et quand l'emballement gagne-t-il ses voisines ? Modifiez les entrées : les résultats se recalculent dans votre navigateur.</p>
+    <nav class="onglets" role="tablist">
+      <button role="tab" aria-selected="true" data-vue="four">A. Cellule dans un four</button>
+      <button role="tab" aria-selected="false" data-vue="pack">B. Court-circuit et propagation</button>
+      <button role="tab" aria-selected="false" data-vue="modele">Comprendre le modèle</button>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <!-- ====================== SCÉNARIO A : FOUR ====================== -->
+  <section class="vue active" id="vue-four">
+    <div class="grille">
+      <aside class="entrees carte">
+        <h2>Entrées</h2>
+        <p class="note">Une cellule seule, chargée, posée debout dans un four (essai d'abus thermique).</p>
+        <div id="champs-four"></div>
+        <details class="avance">
+          <summary>Paramètres avancés (cellule, cinétique)</summary>
+          <div class="petits" id="avance-four"></div>
+        </details>
+        <div class="boutons">
+          <button class="b" id="reinit-four">Valeurs par défaut</button>
+          <button class="b" id="csv-four">Télécharger T(t) en CSV</button>
+        </div>
+      </aside>
+      <div>
+        <div id="verdict-four" class="verdict ok" aria-live="polite"></div>
+        <div class="tuiles" id="tuiles-four"></div>
+        <div class="carte" style="margin-top:16px">
+          <h3 id="titre-T-four">Température de la cellule</h3>
+          <div class="graph"><canvas id="g-four-T" role="img" aria-label="Température de la cellule en fonction du temps"></canvas></div>
+        </div>
+        <div class="deux">
+          <div class="carte">
+            <h3>Diagramme de Semenov au four choisi</h3>
+            <p class="note">S'il existe un croisement entre la chaleur produite et les pertes, la cellule trouve un équilibre stable. Sinon, elle s'emballe.</p>
+            <div class="graph bas"><canvas id="g-four-sem" role="img" aria-label="Chaleur produite et chaleur perdue en fonction de la température"></canvas></div>
+          </div>
+          <div class="carte">
+            <h3>Étude paramétrique : température du four</h3>
+            <p class="note">Temps avant l'emballement pour des fours de 110 à 180 °C, calculé avec les autres entrées du moment. Relancez après une modification.</p>
+            <div class="graph bas"><canvas id="g-four-param" role="img" aria-label="Temps avant emballement en fonction de la température du four"></canvas></div>
+            <div class="boutons"><button class="b prim" id="lancer-param-four">Lancer l'étude</button><span class="chargement" id="etat-param-four"></span></div>
+          </div>
+        </div>
+        <div class="carte" style="margin-top:16px">
+          <h3>Bilan d'énergie de la simulation</h3>
+          <table class="t" id="bilan-four"></table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ====================== SCÉNARIO B : PACK ====================== -->
+  <section class="vue" id="vue-pack">
+    <div class="grille">
+      <aside class="entrees carte">
+        <h2>Entrées</h2>
+        <p class="note">Une rangée de cellules collées au ruban de refroidissement. Un court-circuit interne apparaît dans la cellule du milieu à t = 0.</p>
+        <div id="champs-pack"></div>
+        <details class="avance">
+          <summary>Paramètres avancés (ruban, glycol, cellule)</summary>
+          <div class="petits" id="avance-pack"></div>
+        </details>
+        <div class="boutons">
+          <button class="b" id="pompe-off">Pompe arrêtée</button>
+          <button class="b" id="reinit-pack">Valeurs par défaut</button>
+          <button class="b" id="csv-pack">Télécharger T(t) en CSV</button>
+        </div>
+      </aside>
+      <div>
+        <div id="verdict-pack" class="verdict ok" aria-live="polite"></div>
+        <div class="tuiles" id="tuiles-pack"></div>
+        <div class="carte" style="margin-top:16px">
+          <h3>La rangée de cellules au cours du temps</h3>
+          <div class="rangee" id="rangee"></div>
+          <div class="lecture">
+            <button class="b" id="jouer">▶ Lire</button>
+            <input type="range" id="curseur-t" min="0" max="1000" value="1000" aria-label="Instant affiché">
+            <span class="temps" id="temps-aff"></span>
+          </div>
+          <div class="legende-feu"><span>25 °C</span><span class="barre"></span><span>900 °C</span><span>· anneau rouge : cellule emballée</span></div>
+        </div>
+        <div class="carte" style="margin-top:16px">
+          <h3>Température des cellules</h3>
+          <div class="graph"><canvas id="g-pack-T" role="img" aria-label="Température des cellules en fonction du temps"></canvas></div>
+        </div>
+        <div class="deux">
+          <div class="carte">
+            <h3>Résistances entre la cellule et le glycol</h3>
+            <p class="note" id="note-resist"></p>
+            <div class="graph bas"><canvas id="g-pack-R" role="img" aria-label="Résistances thermiques en série"></canvas></div>
+          </div>
+          <div class="carte">
+            <h3>Bilan d'énergie de la rangée</h3>
+            <table class="t" id="bilan-pack"></table>
+          </div>
+        </div>
+        <div class="deux">
+          <div class="carte">
+            <h3>Étude paramétrique : débit de glycol</h3>
+            <p class="note">Nombre de cellules emballées selon le débit du pack, avec les autres entrées du moment. Relancez après une modification.</p>
+            <div class="graph bas"><canvas id="g-pack-debit" role="img" aria-label="Cellules emballées en fonction du débit de glycol"></canvas></div>
+            <div class="boutons"><button class="b prim" id="lancer-param-debit">Lancer l'étude</button><span class="chargement" id="etat-param-debit"></span></div>
+          </div>
+          <div class="carte">
+            <h3>Étude paramétrique : résistance du court-circuit</h3>
+            <p class="note">Température maximale de la cellule en court-circuit, de 0,01 à 3 Ω, pompe en marche et pompe arrêtée.</p>
+            <div class="graph bas"><canvas id="g-pack-rcc" role="img" aria-label="Température maximale en fonction de la résistance du court-circuit"></canvas></div>
+            <div class="boutons"><button class="b prim" id="lancer-param-rcc">Lancer l'étude</button><span class="chargement" id="etat-param-rcc"></span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ====================== COMPRENDRE ====================== -->
+  <section class="vue" id="vue-modele">
+    <div class="carte prose">
+      <h2>Le système étudié</h2>
+      <p>Le pack de la Tesla Model 3 Grande Autonomie contient 4 416 cellules cylindriques 2170 (21 mm × 70 mm, 70 g, 4,8 Ah, chimie NCA). Elles sont collées sur des rubans d'aluminium à micro-canaux dans lesquels circule un mélange eau-glycol. Chaque cellule est ici un système à température uniforme T(t).</p>
+      <h2>Le bilan d'énergie</h2>
+      <div class="eq">m c<sub>p</sub> dT/dt = Q̇<sub>chim</sub> + Q̇<sub>cc</sub> − Q̇<sub>pertes</sub></div>
+      <p><b>Chaleur chimique</b> : deux étapes d'Arrhenius calées sur des essais de calorimétrie de cellules 21700 (Chen et al., 2021). L'étape I (décomposition de la couche SEI) démarre vers 90 °C ; l'étape II (anode, cathode, électrolyte, fusion du séparateur) prend le relais vers 143 °C.</p>
+      <div class="eq">dc/dt = −A<sub>I</sub> e<sup>−E<sub>I</sub>/RT</sup> c &nbsp;&nbsp;&nbsp; dα/dt = A<sub>II</sub> e<sup>−E<sub>II</sub>/RT</sup> (1 − α)<sup>n</sup> &nbsp;&nbsp;&nbsp; Q̇<sub>chim</sub> = m (H<sub>I</sub> |dc/dt| + H<sub>II</sub> dα/dt)</div>
+      <p><b>Court-circuit interne</b> : I = U<sub>oc</sub>(SOC) / (R<sub>int</sub> + R<sub>cc</sub>) et Q̇<sub>cc</sub> = U<sub>oc</sub> I. Il cesse quand la cellule est vide ou détruite.</p>
+      <h2>Les pertes, calculées avec les lois du cours</h2>
+      <p><b>Dans le four</b> : convection naturelle (corrélation de Churchill et Chu sur la hauteur de la cellule), forcée si l'air est ventilé (Churchill et Bernstein), et rayonnement. Le rayonnement assure environ 75 % des échanges.</p>
+      <div class="eq">Q̇<sub>pertes</sub> = A [ h<sub>conv</sub> (T − T<sub>four</sub>) + ε σ (T<sup>4</sup> − T<sub>four</sub><sup>4</sup>) ]</div>
+      <p><b>Dans le pack</b> : la chaleur traverse en série la cellule (1/8πλH), le boîtier, la colle, la paroi du ruban puis le glycol, où le coefficient h vient de la corrélation de Hausen (écoulement laminaire, Re ≈ 205). L'échauffement du glycol est pris en compte par la méthode NUT d'un échangeur. Vers les voisines, la chaleur passe par le matériau de remplissage (facteur de forme de deux cylindres parallèles) et par la paroi du ruban, traitée comme une ailette refroidie.</p>
+      <div class="eq">Q̇<sub>pertes,i</sub> = G<sub>eff</sub> (T<sub>i</sub> − T<sub>glycol</sub>) + G<sub>v</sub> (T<sub>i</sub> − T<sub>i−1</sub>) + G<sub>v</sub> (T<sub>i</sub> − T<sub>i+1</sub>)</div>
+      <h2>Le critère de Semenov</h2>
+      <p>L'emballement commence quand la courbe de chaleur produite, exponentielle, devient tangente à la droite des pertes. Au-delà, plus aucun équilibre n'est possible. Ce critère analytique ignore l'épuisement des réactifs : il est prudent.</p>
+      <h2>Critères utilisés</h2>
+      <ul>
+        <li>Début de l'emballement : auto-échauffement chimique supérieur ou égal à 1 °C/s.</li>
+        <li>Cellule emballée : étape II consommée à plus de 50 %.</li>
+        <li>Résolution numérique : Euler explicite à pas adaptatif (variation de T inférieure à 0,25 K par pas), vérifiée par un solveur Python indépendant (écart inférieur à 0,1 %).</li>
+      </ul>
+      <h2>Limites</h2>
+      <p>Modèle 0D (une température par cellule), paramètres de réaction mesurés sur une cellule 21700 NMC proche de la 2170 Tesla, géométrie interne du ruban supposée, pas de gaz chauds éjectés ni de combustion. Les seuils sont des ordres de grandeur, pas des valeurs de certification.</p>
+      <h2>Sources principales</h2>
+      <ul>
+        <li>H. Chen et al., <i>A simplified mathematical model for heating-induced thermal runaway of lithium-ion batteries</i>, J. Electrochem. Soc. 168 (2021) 010502.</li>
+        <li>S. Ohneseit et al., <i>Thermal and mechanical safety assessment of type 21700 lithium-ion batteries with NMC, NCA and LFP cathodes</i>, Batteries 9 (2023) 237.</li>
+        <li>F. P. Incropera et al., <i>Fundamentals of Heat and Mass Transfer</i> (corrélations de convection, facteurs de forme, ailettes).</li>
+        <li>Analyses de démontage du Model 3 (EVTV, Ricardo, InsideEVs) pour les dimensions et le refroidissement.</li>
+      </ul>
+      <h2>Le projet</h2>
+      <p id="credits">Projet Transferts Thermiques GM4, INSA Strasbourg, 2026-2027. Encadrant : Hicham CHIBANE. Groupe : NOM Prénom 1, NOM Prénom 2, NOM Prénom 3.</p>
+    </div>
+  </section>
+</main>
+<footer>
+  Simulateur pédagogique : les résultats sont des ordres de grandeur issus d'un modèle simplifié. Calculs exécutés localement dans le navigateur ; aucune donnée n'est envoyée.
+</footer>
+
+<script src="chart.umd.min.js"></script>
+<script src="modele.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
