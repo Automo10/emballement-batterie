@@ -3,7 +3,7 @@
 Projet Transferts Thermiques GM4, INSA Strasbourg, 2026-2027.
 Simulateur d'une cellule 2170 de Tesla Model 3/Y : essai au four, court-circuit interne et propagation dans une rangée de cellules refroidies par un ruban à glycol.
 
-Adresse publique : **https://automo10.github.io/emballement-batterie-test/**
+Adresse publique : **https://automo10.github.io/emballement-batterie/**
 
 ## Contenu
 
